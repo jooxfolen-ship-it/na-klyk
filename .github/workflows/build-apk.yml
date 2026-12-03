@@ -14,21 +14,38 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check archive
+      - name: Extract and locate project
+        shell: bash
         run: |
-          ls -la
-          test -f na_klyk_android_phone_build.zip
+          ZIP_FILE=$(find . -type f -name 'na_klyk_android_phone_build.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Archive not found"
+            exit 1
+          fi
 
-      - name: Extract project
-        run: |
-          mkdir extracted
-          unzip -q na_klyk_android_phone_build.zip -d extracted
-          ls -la extracted/na-klyk
-          test -f extracted/na-klyk/settings.gradle.kts
-          test -f extracted/na-klyk/app/build.gradle.kts
+          mkdir -p extracted
+          unzip -oq "$ZIP_FILE" -d extracted
+
+          SETTINGS=$(find extracted -type f -name settings.gradle.kts -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle.kts not found"
+            find extracted -maxdepth 6 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "App build file not found in $PROJECT_DIR"
+            find extracted -maxdepth 7 -type f
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project found: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -40,12 +57,12 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
-          build-root-directory: extracted/na-klyk
+          build-root-directory: ${{ env.PROJECT_DIR }}
           arguments: :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: na-klyk-debug-apk
-          path: extracted/na-klyk/app/build/outputs/apk/debug/*.apk
-
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
