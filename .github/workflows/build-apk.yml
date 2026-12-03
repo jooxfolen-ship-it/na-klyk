@@ -16,7 +16,7 @@ jobs:
 
       - name: Find and extract project
         run: |
-          ZIP_FILE="$(find . -type f -iname 'na-klyk-android-phone-build.zip' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname 'na_klyk_android_phone_build.zip' -print -quit)"
           if [ -z "$ZIP_FILE" ]; then
             echo "ZIP archive not found"
             find . -maxdepth 4 -type f
