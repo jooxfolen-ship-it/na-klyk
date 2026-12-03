@@ -6,24 +6,29 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project
+      - name: Check archive
         run: |
-          ZIP_FILE="$(find . -type f -iname 'na_klyk_android_phone_build.zip' -print -quit)"
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP archive not found"
-            find . -maxdepth 4 -type f
-            exit 1
-          fi
-          echo "Found archive: $ZIP_FILE"
-          unzip -q "$ZIP_FILE" -d extracted
+          ls -la
+          test -f na_klyk_android_phone_build.zip
+
+      - name: Extract project
+        run: |
+          mkdir extracted
+          unzip -q na_klyk_android_phone_build.zip -d extracted
+          ls -la extracted/na-klyk
+          test -f extracted/na-klyk/settings.gradle.kts
+          test -f extracted/na-klyk/app/build.gradle.kts
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -31,17 +36,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Build APK
+        uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
-
-      - name: Build APK
-        working-directory: extracted/na-klyk
-        run: gradle :app:assembleDebug
+          build-root-directory: extracted/na-klyk
+          arguments: :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: na-klyk-debug-apk
           path: extracted/na-klyk/app/build/outputs/apk/debug/*.apk
+
