@@ -14,8 +14,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project
-        run: unzip -q na-klyk-android-phone-build.zip
+      - name: Find and extract project
+        run: |
+          ZIP_FILE="$(find . -type f -iname 'na-klyk-android-phone-build.zip' -print -quit)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP archive not found"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+          echo "Found archive: $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d extracted
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -23,15 +31,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build APK
-        uses: gradle/gradle-build-action@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          build-root-directory: na-klyk
-          arguments: :app:assembleDebug
+
+      - name: Build APK
+        working-directory: extracted/na-klyk
+        run: gradle :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: na-klyk-debug-apk
-          path: na-klyk/app/build/outputs/apk/debug/*.apk
+          path: extracted/na-klyk/app/build/outputs/apk/debug/*.apk
